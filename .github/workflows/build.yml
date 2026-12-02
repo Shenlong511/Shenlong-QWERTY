@@ -1,9 +1,9 @@
 name: Build APK firmado
 
 on:
+  # Compila en CADA push, a cualquier rama o tag (antes solo main/master)
   push:
-    branches: [ main, master ]
-    tags: [ 'v*' ]
+  pull_request:
   workflow_dispatch:
 
 jobs:

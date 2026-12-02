@@ -125,12 +125,14 @@ class ShenlongIME : InputMethodService(), KeyboardView.Listener {
 
     override fun onCreateInputView(): View {
         val dm = resources.displayMetrics
-        root = FrameLayout(this)
+        val rootFrame = StackFrame(this)
+        root = rootFrame
         bg = BackgroundView(this)
         root.addView(bg, FrameLayout.LayoutParams(-1, -1))
 
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(column, FrameLayout.LayoutParams(-1, -2))
+        rootFrame.main = column
 
         // ---- ranura superior: barra de iconos / tira de opciones / candidatos
         slot = FrameLayout(this)
@@ -166,15 +168,18 @@ class ShenlongIME : InputMethodService(), KeyboardView.Listener {
         candScroll.visibility = View.GONE
 
         // ---- zona del teclado + paneles
-        val content = FrameLayout(this)
+        val content = StackFrame(this)
         column.addView(content, LinearLayout.LayoutParams(-1, -2))
 
-        kbArea = FrameLayout(this)
+        val kbFrame = StackFrame(this)
+        kbArea = kbFrame
         content.addView(kbArea, FrameLayout.LayoutParams(-1, -2))
+        content.main = kbFrame
         kv = KeyboardView(this, prefs)
         kv.listener = this
         kv.feedback = { note -> sound.keyFeedback(note) }
         kbArea.addView(kv, FrameLayout.LayoutParams(-1, -2, Gravity.LEFT))
+        kbFrame.main = kv
         sideBtn = TextView(this).apply {
             text = "⇄"
             textSize = 20f

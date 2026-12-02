@@ -210,10 +210,17 @@ object KeyStyles {
                 strokeP(withAlpha(mix(base, Color.BLACK, 0.6f), alpha), 1.2f * d); cv.drawRoundRect(r, rad, rad, p)
             }
             else -> { // 19: círculo
-                val s = minOf(w, h)
-                t.set(r.centerX() - s / 2, r.centerY() - s / 2, r.centerX() + s / 2, r.centerY() + s / 2)
-                fillP(f); cv.drawOval(t, p)
-                strokeP(withAlpha(accent, 0.8f), 1.4f * d); cv.drawOval(t, p)
+                if (w > h * 1.3f) {
+                    // teclas anchas (espacio, shift, borrar, enter): píldora en vez de óvalo
+                    val rr = h / 2f
+                    fillP(f); cv.drawRoundRect(r, rr, rr, p)
+                    strokeP(withAlpha(accent, 0.8f), 1.4f * d); cv.drawRoundRect(r, rr, rr, p)
+                } else {
+                    val s = minOf(w, h)
+                    t.set(r.centerX() - s / 2, r.centerY() - s / 2, r.centerX() + s / 2, r.centerY() + s / 2)
+                    fillP(f); cv.drawOval(t, p)
+                    strokeP(withAlpha(accent, 0.8f), 1.4f * d); cv.drawOval(t, p)
+                }
             }
         }
         p.shader = null

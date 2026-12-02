@@ -27,7 +27,7 @@ Teclado táctil para Android, **100 % sin conexión** (sin permiso de Internet).
    | `KEY_ALIAS` | `shenlong` (o el alias que usaste) |
    | `KEY_PASSWORD` | contraseña de la llave |
 
-5. Ve a *Actions → Build APK firmado → Run workflow* (o haz push). Al terminar, descarga `ShenlongQwerty.apk` en *Artifacts*.
+5. La compilación arranca sola en **cada push a cualquier rama** (también puedes lanzarla a mano en *Actions → Build APK firmado → Run workflow*). Al terminar, descarga `ShenlongQwerty.apk` en *Artifacts*.
    Si subes un tag como `v1.0.0`, el APK también se publica en *Releases*.
 
 Sin los secretos, el workflow igual compila pero firma con la llave de depuración (no sirve para publicar).
