@@ -1,0 +1,2 @@
+Pon aquí archivos .ttf u .otf libres (por ejemplo de Google Fonts) y aparecerán en la lista de fuentes del teclado.
+El nombre del archivo será el nombre de la fuente.
