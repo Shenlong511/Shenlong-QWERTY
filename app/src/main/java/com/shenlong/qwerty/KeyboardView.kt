@@ -59,6 +59,16 @@ class KeyboardView(ctx: Context, private val prefs: Prefs) : View(ctx) {
             "1" to "!¹", "2" to "@²", "3" to "#³", "4" to "$", "5" to "%", "6" to "^", "7" to "&", "8" to "*",
             "9" to "(", "0" to ")º"
         )
+        // Alternos al mantener pulsado en las pantallas de símbolos
+        private val SYM_ALTS = mapOf(
+            "?" to "¿‽⁇", "!" to "¡‼⁉", "." to ",…·•", "," to ";:", "-" to "–—_·", "_" to "-–—",
+            "\"" to "“”„«»'", "'" to "‘’‚‹›\"", ":" to ";…", ";" to ":", "/" to "\\÷", "\\" to "/",
+            "(" to "[{<", ")" to "]}>", "[" to "({<", "]" to ")}>", "{" to "([<", "}" to ")]>",
+            "<" to "«‹≤", ">" to "»›≥", "=" to "≠≈±", "+" to "±×", "*" to "★†‡", "#" to "№", "%" to "‰",
+            "&" to "§", "@" to "©®™", "~" to "≈", "^" to "ˆ", "|" to "¦", "$" to "€£¥¢₱", "€" to "$£¥",
+            "£" to "$€¥", "¥" to "$€£", "¢" to "$€", "°" to "′″", "×" to "·✕", "÷" to "/∕", "…" to "...",
+            "•" to "·●○", "©" to "®™", "®" to "©™", "√" to "∛∜", "π" to "∞∑Ω"
+        )
     }
 
     private var lang: Lang = Languages.ALL[0]
@@ -102,10 +112,6 @@ class KeyboardView(ctx: Context, private val prefs: Prefs) : View(ctx) {
     // ventanas emergentes
     private var previewWin: PopupWindow? = null
     private var previewBubble: Bubble? = null
-    private var altWin: PopupWindow? = null
-    private var altBubble: Bubble? = null
-    private var altLeft = 0
-    private var altTop = 0
 
     init {
         KeyStyles.d = d
@@ -203,7 +209,10 @@ class KeyboardView(ctx: Context, private val prefs: Prefs) : View(ctx) {
                 listOf("1234567890", "@#$%&-+()/", "*\"':;!?")
             val p2 = listOf("~`|•√π÷×©®", "£¢€¥^°{}[]", "_=…%\\<>")
             val page = if (mode == 1) p1 else p2
-            fun sym(c: Char): Key = Key(T_CHAR, c.toString(), 1f, nn(), DIGIT_ALTS[c.toString()] ?: "")
+            fun sym(c: Char): Key {
+                val k = c.toString()
+                return Key(T_CHAR, k, 1f, nn(), DIGIT_ALTS[k] ?: SYM_ALTS[k] ?: "")
+            }
             out.add(page[0].map { sym(it) })
             out.add(page[1].map { sym(it) })
             val r3 = ArrayList<Key>()
@@ -327,6 +336,7 @@ class KeyboardView(ctx: Context, private val prefs: Prefs) : View(ctx) {
                 drawContent(cv, k, dy, fs, accent)
             }
         }
+        drawAltOverlay(cv)
     }
 
     private fun drawContent(cv: Canvas, k: Key, dy: Float, fs: Float, accent: Int) {
@@ -514,7 +524,7 @@ class KeyboardView(ctx: Context, private val prefs: Prefs) : View(ctx) {
             val idx = altIndexAt(x, y, p.alts.length)
             if (idx != p.altIdx) {
                 p.altIdx = idx
-                altBubble?.let { it.sel = idx; it.invalidate() }
+                altSelIdx = idx; invalidate()
             }
             return
         }
@@ -644,7 +654,7 @@ class KeyboardView(ctx: Context, private val prefs: Prefs) : View(ctx) {
         }
     }
 
-    private fun screenW(): Int = resources.displayMetrics.widthPixels
+    private fun screenW(): Int = rootView.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
 
     private fun place(win: PopupWindow?, bubble: Bubble, x: Int, y: Int, w: Int, h: Int): PopupWindow? {
         return try {
@@ -673,7 +683,7 @@ class KeyboardView(ctx: Context, private val prefs: Prefs) : View(ctx) {
         val h = k.rect.height() * 1.45f
         b.items = listOf(k.label); b.sel = -1; b.cols = 1; b.cellW = w; b.cellH = h
         val loc = IntArray(2)
-        getLocationOnScreen(loc)
+        getLocationInWindow(loc)
         val x = (loc[0] + k.rect.centerX() - w / 2f).toInt().coerceIn(0, maxOf(0, screenW() - w.toInt()))
         val y = (loc[1] + k.rect.top - h - 2f * d).toInt()
         previewWin = place(previewWin, b, x, y, w.toInt(), h.toInt())
@@ -687,48 +697,83 @@ class KeyboardView(ctx: Context, private val prefs: Prefs) : View(ctx) {
         previewWin = null
     }
 
+    // Selector de alternos dibujado DENTRO del teclado (no depende de ventanas flotantes)
+    private var altItems: List<String> = emptyList()
+    private var altCols = 1
+    private var altCellW = 0f
+    private var altCellH = 0f
+    private var altSelIdx = -1
+    private var altX = 0f
+    private var altY = 0f
+    private val altRect = RectF()
+    private val altPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val altText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+
     private fun showAlt(k: Key, p: Ptr) {
         val items = p.alts.map { it.toString() }
         val n = items.size
-        val b = altBubble ?: Bubble(context).also { altBubble = it }
-        val cw = maxOf(k.rect.width() * 0.95f, 40f * d)
-        val maxCols = maxOf(1, ((screenW() - 8f * d) / cw).toInt()).coerceAtMost(9)
+        val cw = maxOf(k.rect.width() * 1.05f, 42f * d)
+        val maxCols = maxOf(1, ((width - 8f * d) / cw).toInt()).coerceAtMost(9)
         val cols = minOf(n, maxCols)
         val rowsN = (n + cols - 1) / cols
-        val ch = k.rect.height() * 1.1f
-        b.items = items; b.cols = cols; b.cellW = cw; b.cellH = ch
-        val totalW = (cols * cw).toInt()
-        val totalH = (rowsN * ch).toInt()
-        val loc = IntArray(2)
-        getLocationOnScreen(loc)
-        val keyCx = loc[0] + k.rect.centerX()
-        val left0 = if (keyCx > screenW() / 2f) keyCx + cw / 2f - totalW else keyCx - cw / 2f
-        altLeft = left0.toInt().coerceIn(0, maxOf(0, screenW() - totalW))
-        altTop = (loc[1] + k.rect.top - totalH - 2f * d).toInt()
-        // selección inicial: la celda que queda sobre el dedo
+        val ch = maxOf(k.rect.height() * 1.15f, 44f * d)
+        altItems = items; altCols = cols; altCellW = cw; altCellH = ch
+        val totalW = cols * cw
+        val totalH = rowsN * ch
+        val left0 = if (k.rect.centerX() > width / 2f) k.rect.centerX() + cw / 2f - totalW else k.rect.centerX() - cw / 2f
+        altX = left0.coerceIn(0f, maxOf(0f, width - totalW))
+        // encima de la tecla; si no cabe (fila superior) se dibuja sobre la propia fila
+        altY = (k.rect.top - totalH - 2f * d).coerceAtLeast(0f)
         p.altIdx = altIndexAt(p.downX, k.rect.centerY(), n)
-        b.sel = p.altIdx
-        altWin = place(altWin, b, altLeft, altTop, totalW, totalH)
+        altSelIdx = p.altIdx
+        invalidate()
     }
 
     private fun altIndexAt(x: Float, y: Float, n: Int): Int {
-        val b = altBubble ?: return 0
-        if (n <= 0 || b.cellW <= 0f) return 0
-        val loc = IntArray(2)
-        getLocationOnScreen(loc)
-        val sx = loc[0] + x
-        val sy = loc[1] + y
-        val col = ((sx - altLeft) / b.cellW).toInt().coerceIn(0, b.cols - 1)
-        val rowsN = (n + b.cols - 1) / b.cols
-        val row = ((sy - altTop) / b.cellH).toInt().coerceIn(0, rowsN - 1)
-        return (row * b.cols + col).coerceIn(0, n - 1)
+        if (n <= 0 || altCellW <= 0f) return 0
+        val col = ((x - altX) / altCellW).toInt().coerceIn(0, altCols - 1)
+        val rowsN = (n + altCols - 1) / altCols
+        val row = ((y - altY) / altCellH).toInt().coerceIn(0, rowsN - 1)
+        return (row * altCols + col).coerceIn(0, n - 1)
+    }
+
+    private fun drawAltOverlay(cv: Canvas) {
+        if (altItems.isEmpty()) return
+        val totalW = altCols * altCellW
+        val rowsN = (altItems.size + altCols - 1) / altCols
+        val totalH = rowsN * altCellH
+        altRect.set(altX, altY, altX + totalW, altY + totalH)
+        altPaint.style = Paint.Style.FILL
+        altPaint.color = KeyStyles.mix(theme.panel, theme.fill, 0.5f) or (0xFF shl 24)
+        cv.drawRoundRect(altRect, 10f * d, 10f * d, altPaint)
+        altPaint.style = Paint.Style.STROKE
+        altPaint.strokeWidth = 2f * d
+        altPaint.color = theme.accent
+        cv.drawRoundRect(altRect, 10f * d, 10f * d, altPaint)
+        altText.typeface = textPaint.typeface
+        altText.textSize = altCellH * 0.5f
+        val fm = altText.fontMetrics
+        for ((i, t) in altItems.withIndex()) {
+            val col = i % altCols
+            val row = i / altCols
+            val l = altX + col * altCellW
+            val tp = altY + row * altCellH
+            if (i == altSelIdx) {
+                altPaint.style = Paint.Style.FILL
+                altPaint.color = theme.accent
+                altRect.set(l + 3f * d, tp + 3f * d, l + altCellW - 3f * d, tp + altCellH - 3f * d)
+                cv.drawRoundRect(altRect, 8f * d, 8f * d, altPaint)
+                altText.color = Color.BLACK
+            } else altText.color = theme.text
+            cv.drawText(t, l + altCellW / 2f, tp + altCellH / 2f - (fm.ascent + fm.descent) / 2f, altText)
+        }
     }
 
     private fun hideAlt() {
-        try {
-            altWin?.dismiss()
-        } catch (e: Exception) {
+        if (altItems.isNotEmpty()) {
+            altItems = emptyList()
+            altSelIdx = -1
+            invalidate()
         }
-        altWin = null
     }
 }
