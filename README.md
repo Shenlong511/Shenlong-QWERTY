@@ -3,7 +3,7 @@
 Teclado táctil para Android, **100 % sin conexión** (sin permiso de Internet). Único permiso: `VIBRATE`.
 
 - Paquete: `com.shenlong.qwerty` · Android 7.0+ (API 24)
-- 20 idiomas (español México por defecto), 20 estilos de tecla, 20 sonidos sintetizados, temas neón/multicolor
+- 20 idiomas (español México por defecto), 50 estilos de tecla, 30 sonidos sintetizados, 44 temas neón/multicolor/claros
 - Fondo de imagen o video desde tus archivos, fuentes y tamaño de letra ajustables, fila de números opcional
 - Barra de menú con iconos deslizable, emojis, portapapeles, modo una mano, símbolos, acentos con pulsación larga
 - Sin sugerencias ni corrección (a propósito: no hay diccionarios que descargar)
@@ -46,6 +46,10 @@ Sin los secretos, el workflow igual compila pero firma con la llave de depuraci�
 - Mantén una letra para ver acentos (á, é, ñ…); mantén un número para su símbolo
 - Barra superior (desliza): ajustes, fila de números, idioma, colores, estilo, fuente, sonido, vibración, fondo, emojis, portapapeles, una mano, altura, ocultar
 - Chino: escribe pinyin y elige candidato (o números 1–9) · Japonés: escribe romaji, espacio convierte · Coreano: teclado hangul 두벌식
+
+## Estilo del texto que escribes
+
+Android no permite que un teclado cambie la fuente de otras apps. Por eso el botón 🅰️ (o *Ajustes → Estilo del texto que escribes*) envía letras Unicode con forma de negrita, cursiva, Courier, manuscrita, gótica, círculos, etc. Se ven bien en casi todas las apps de chat y redes, pero no son texto con formato real.
 
 ## Fuentes y sonidos propios
 

@@ -35,7 +35,18 @@ object Synth {
         SoundDef("Rana", false),
         SoundDef("Guitarra", true),
         SoundDef("Órgano", true),
-        SoundDef("Cristal", true)
+        SoundDef("Cristal", true),
+        // ---- 10 sonidos nuevos (versión 1.1.1)
+        SoundDef("Flauta", true),
+        SoundDef("Kalimba", true),
+        SoundDef("Piano eléctrico", true),
+        SoundDef("Sintetizador", true),
+        SoundDef("Bongó", false),
+        SoundDef("Pájaro (trino)", false),
+        SoundDef("Doble burbuja", false),
+        SoundDef("Chasquido", false),
+        SoundDef("Bip sci-fi", false),
+        SoundDef("Arcade", false)
     )
 
     /** Número de notas distintas para sonidos melódicos (una por tecla). */
@@ -93,6 +104,16 @@ object Synth {
             17 -> pluck(f / 2, 0.998, 0.8)
             18 -> organ(f)
             19 -> glass(f * 2)
+            20 -> flute(f)
+            21 -> kalimba(f)
+            22 -> ePiano(f)
+            23 -> synthPluck(f)
+            24 -> bongo()
+            25 -> bird()
+            26 -> doubleBubble()
+            27 -> snap(rnd)
+            28 -> sciFi()
+            29 -> arcade()
             else -> clickSoft(rnd)
         }
     }
@@ -356,6 +377,153 @@ object Synth {
             b[i] = v * (1 - exp(-t / 0.002))
         }
         return finish(b, 0.65)
+    }
+
+    private fun flute(f: Double): ShortArray {
+        val b = DoubleArray(n(0.5))
+        val rnd = Random(5)
+        var lp = 0.0
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            val env = (1 - exp(-t / 0.035)) * decay(t, 0.28)
+            val vib = 1 + 0.004 * sin(2 * PI * 5.5 * t)
+            lp += 0.15 * ((rnd.nextDouble() * 2 - 1) - lp)
+            b[i] = (sin(2 * PI * f * vib * t) + 0.18 * sin(2 * PI * f * 2 * t) + 0.5 * lp * decay(t, 0.05)) * env
+        }
+        return finish(b, 0.7)
+    }
+
+    private fun kalimba(f: Double): ShortArray {
+        val b = DoubleArray(n(0.6))
+        val hi = f * 5.4
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            var v = sin(2 * PI * f * t) * decay(t, 0.3)
+            if (hi < SR / 2.2) v += 0.3 * sin(2 * PI * hi * t) * decay(t, 0.04)
+            b[i] = v * (1 - exp(-t / 0.0008))
+        }
+        return finish(b, 0.8)
+    }
+
+    /** Piano eléctrico (síntesis FM). */
+    private fun ePiano(f: Double): ShortArray {
+        val b = DoubleArray(n(0.7))
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            val idx = 2.2 * decay(t, 0.18)
+            val v = sin(2 * PI * f * t + idx * sin(2 * PI * f * t)) * decay(t, 0.45) +
+                0.25 * sin(2 * PI * f * 2 * t) * decay(t, 0.12)
+            b[i] = v * (1 - exp(-t / 0.002))
+        }
+        return finish(b, 0.75)
+    }
+
+    /** Sintetizador pulsado: diente de sierra con filtro que se cierra. */
+    private fun synthPluck(f: Double): ShortArray {
+        val b = DoubleArray(n(0.4))
+        var lp = 0.0
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            val saw = 2 * ((f * t) % 1.0) - 1
+            val a = 0.06 + 0.6 * decay(t, 0.07)
+            lp += a * (saw - lp)
+            b[i] = lp * decay(t, 0.25) * (1 - exp(-t / 0.002))
+        }
+        return finish(b, 0.75)
+    }
+
+    private fun bongo(): ShortArray {
+        val b = DoubleArray(n(0.25))
+        val rnd = Random(21)
+        var phase = 0.0
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            phase += 2 * PI * (175 + 120 * exp(-t / 0.018)) / SR
+            b[i] = sin(phase) * decay(t, 0.09) + (rnd.nextDouble() * 2 - 1) * decay(t, 0.003) * 0.4
+        }
+        return finish(b, 0.9)
+    }
+
+    /** Trino de pajarito: tres gorjeos rápidos. */
+    private fun bird(): ShortArray {
+        val b = DoubleArray(n(0.32))
+        var phase = 0.0
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            var env = 0.0
+            var freq = 3300.0
+            if (t < 0.27) {
+                val u = (t % 0.09) / 0.09
+                freq = 3300 + 1700 * u
+                env = sin(PI * u).pow(0.7)
+            }
+            phase += 2 * PI * freq / SR
+            b[i] = (sin(phase) + 0.2 * sin(2 * phase)) * env
+        }
+        return finish(b, 0.6)
+    }
+
+    private fun doubleBubble(): ShortArray {
+        val b = DoubleArray(n(0.28))
+        fun bub(t: Double, base: Double, span: Double): Double {
+            if (t < 0) return 0.0
+            val tau = 0.035
+            val phase = 2 * PI * (base * t + span * (t - tau * (1 - exp(-t / tau))))
+            return sin(phase) * decay(t, 0.05) * (1 - exp(-t / 0.002))
+        }
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            b[i] = bub(t, 380.0, 1000.0) + 0.8 * bub(t - 0.085, 520.0, 1300.0)
+        }
+        return finish(b, 0.75)
+    }
+
+    private fun snap(rnd: Random): ShortArray {
+        val b = DoubleArray(n(0.07))
+        var prev = 0.0
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            val nz = rnd.nextDouble() * 2 - 1
+            b[i] = (nz - prev) * decay(t, 0.006) * 0.6 + sin(2 * PI * 1400 * t) * decay(t, 0.004) * 0.5
+            prev = nz
+        }
+        return finish(b, 0.8)
+    }
+
+    private fun sciFi(): ShortArray {
+        val b = DoubleArray(n(0.25))
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            val f: Double
+            val env: Double
+            when {
+                t < 0.08 -> { f = 1500.0; env = decay(t, 0.05) }
+                t in 0.09..0.2 -> { f = 2100.0; env = decay(t - 0.09, 0.05) }
+                else -> { f = 1000.0; env = 0.0 }
+            }
+            b[i] = sin(2 * PI * f * t + 3 * sin(2 * PI * 70 * t)) * env
+        }
+        return finish(b, 0.6)
+    }
+
+    /** Arpegio rápido de 3 notas en onda cuadrada. */
+    private fun arcade(): ShortArray {
+        val b = DoubleArray(n(0.28))
+        val notes = doubleArrayOf(523.25, 659.25, 783.99)
+        for (i in b.indices) {
+            val t = i.toDouble() / SR
+            var v = 0.0
+            for (k in notes.indices) {
+                val local = t - k * 0.06
+                val len = if (k == 2) 0.2 else 0.06
+                if (local >= 0 && local < len) {
+                    val sq = if (sin(2 * PI * notes[k] * t) >= 0) 1.0 else -1.0
+                    v += sq * decay(local, if (k == 2) 0.12 else 0.05) * 0.5
+                }
+            }
+            b[i] = v
+        }
+        return finish(b, 0.5)
     }
 
     /** Empaqueta PCM 16-bit mono como archivo WAV. */

@@ -46,6 +46,10 @@ class Prefs(context: Context) {
     var fontId: String
         get() = str("fontId", "normal")
         set(v) = put("fontId", v)
+    /** Estilo del texto que se escribe en otras apps (índice de TextStyles.ALL). */
+    var textStyle: Int
+        get() = int("textStyle", 0).coerceIn(0, TextStyles.ALL.size - 1)
+        set(v) = put("textStyle", v)
     var fontScale: Int
         get() = int("fontScale", 100)
         set(v) = put("fontScale", v)

@@ -341,6 +341,7 @@ class ShenlongIME : InputMethodService(), KeyboardView.Listener {
         toolButton("🎨", "Colores") { openThemeStrip() }
         toolButton("⌨️", "Estilo de teclas") { openStyleStrip() }
         toolButton("🔤", "Fuente y tamaño de letra") { openFontStrip() }
+        toolButton("🅰️", "Estilo del texto que escribes") { openTextStyleStrip() }
         soundBtn = toolButton("🔊", "Sonido de teclas") {
             prefs.soundOn = !prefs.soundOn
             refreshToolbarIcons()
@@ -542,6 +543,18 @@ class ShenlongIME : InputMethodService(), KeyboardView.Listener {
                     prefs.fontId = fonts[i].id
                     kv.reload()
                 }
+            )
+        )
+    }
+
+    /** Estilo del texto que se envía a las apps (negrita, cursiva, Courier…). */
+    private fun openTextStyleStrip() {
+        openStrip(
+            StripSpec(
+                labels = { TextStyles.labels() },
+                selected = { prefs.textStyle },
+                extras = emptyList(),
+                onPick = { i -> prefs.textStyle = i }
             )
         )
     }
@@ -808,7 +821,9 @@ class ShenlongIME : InputMethodService(), KeyboardView.Listener {
     }
 
     private fun commitPlain(text: String) {
-        currentInputConnection?.commitText(text, 1)
+        // estilo del texto escrito (negrita, cursiva, Courier…): solo en idiomas sin motor CJK
+        val out = if (engine() == Engine.NONE) TextStyles.apply(prefs.textStyle, text) else text
+        currentInputConnection?.commitText(out, 1)
         lastSpaceTime = 0
         updateAutoCap()
     }
@@ -905,13 +920,17 @@ class ShenlongIME : InputMethodService(), KeyboardView.Listener {
                 if (!sel.isNullOrEmpty()) {
                     ic.commitText("", 1)
                 } else {
-                    val before = ic.getTextBeforeCursor(2, 0)
+                    val before = ic.getTextBeforeCursor(4, 0)
                     if (before.isNullOrEmpty()) {
                         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
                     } else {
-                        val n = if (before.length >= 2 && Character.isLowSurrogate(before[1]) &&
-                            Character.isHighSurrogate(before[0])
-                        ) 2 else 1
+                        // borra la letra completa: par sustituto (letras con estilo) y su acento combinante
+                        val last = before.length - 1
+                        val hasMark = last >= 1 && before[last].code in 0x0300..0x036F
+                        val bi = if (hasMark) last - 1 else last
+                        val pair = bi >= 1 && Character.isLowSurrogate(before[bi]) &&
+                            Character.isHighSurrogate(before[bi - 1])
+                        val n = (if (hasMark) 1 else 0) + (if (pair) 2 else 1)
                         ic.deleteSurroundingText(n, 0)
                     }
                 }

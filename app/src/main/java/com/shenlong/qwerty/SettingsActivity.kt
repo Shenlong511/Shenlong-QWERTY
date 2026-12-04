@@ -1,6 +1,8 @@
 package com.shenlong.qwerty
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -79,6 +81,7 @@ class SettingsActivity : Activity() {
         buildBackground()
         buildTyping()
         buildBackup()
+        buildDonation()
         buildAbout()
 
         if (intent?.getStringExtra("focus") == "bg") {
@@ -334,6 +337,9 @@ class SettingsActivity : Activity() {
         button(c, "Importar fuente (.ttf / .otf) desde tus archivos") {
             pick(REQ_FONT, "*/*")
         }
+        c.addView(label("La fuente de arriba cambia cómo se ven las teclas. Para que también cambie lo que escribes (en WhatsApp, redes, notas…) elige un estilo de texto:", 12f, cDim))
+        spinnerRow(c, "Estilo del texto que escribes", TextStyles.labels(), { prefs.textStyle }) { prefs.textStyle = it }
+        c.addView(label("Android no permite que un teclado cambie la fuente de otras apps, así que se envían letras Unicode con forma de negrita, cursiva, Courier, etc. Se ven bien en casi todas las apps de chat y redes, pero no son texto con formato real (no se pueden buscar igual y algunas apps o equipos viejos pueden mostrar cuadros).", 12f, cDim))
         seekRow(c, "Tamaño de letra", 60, 160, { prefs.fontScale }, " %") { prefs.fontScale = it }
         seekRow(c, "Altura del teclado", 70, 150, { prefs.heightScale }, " %") { prefs.heightScale = it }
         seekRow(c, "Opacidad de las teclas", 30, 100, { prefs.keyAlpha }, " %") { prefs.keyAlpha = it }
@@ -406,6 +412,35 @@ class SettingsActivity : Activity() {
             startActivityForResult(i, REQ_EXPORT)
         }
         button(c, "Importar ajustes desde un archivo") { pick(REQ_IMPORT, "*/*") }
+    }
+
+    private val donAccount = "5195377314527450"
+    private val donClabe = "638180010171917003"
+
+    private fun buildDonation() {
+        val c = card("💜 Apoya el proyecto")
+        c.addView(label("Si Shenlong QWERTY te gusta, puedes apoyar con una donación voluntaria. ¡Gracias!", 14f, Color.WHITE))
+        val img = ImageView(this)
+        img.setImageResource(R.drawable.donacion)
+        img.adjustViewBounds = true
+        img.scaleType = ImageView.ScaleType.FIT_CENTER
+        val lp = LinearLayout.LayoutParams(-1, -2)
+        lp.setMargins(0, dp(8), 0, dp(8))
+        c.addView(img, lp)
+        c.addView(label("Cuenta Nu de Débito: 5195 3773 1452 7450", 15f, Color.WHITE).apply { setTextIsSelectable(true) })
+        button(c, "📋 Copiar número de cuenta") { copyText("Número de cuenta", donAccount) }
+        c.addView(label("SPEI (CLABE): 638180010171917003", 15f, Color.WHITE).apply { setTextIsSelectable(true) })
+        button(c, "📋 Copiar CLABE (SPEI)") { copyText("CLABE SPEI", donClabe) }
+    }
+
+    private fun copyText(title: String, value: String) {
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText(title, value))
+            toast("$title copiado")
+        } catch (e: Exception) {
+            toast("No se pudo copiar")
+        }
     }
 
     private fun buildAbout() {
